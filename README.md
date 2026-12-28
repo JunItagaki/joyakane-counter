@@ -20,7 +20,7 @@ npm run deploy
 npx wrangler secret put COUNT_PIN   # 計測画面の合言葉。推測されにくい8文字以上に
 ```
 
-`npm run deploy` の最後に表示される `https://kane-counter.〇〇.workers.dev` が確認画面です。
+`npm run deploy` の最後に表示される `https://joyakane-counter.〇〇.workers.dev` が確認画面です。
 合言葉を設定するまでは、計測画面に入れません。
 
 ## 手元で動かす
