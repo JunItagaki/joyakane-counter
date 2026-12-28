@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>関門の百八つ</title>
+<meta name="description" content="除夜の鐘がいまいくつ鳴ったか、関門海峡の夜景とともに見守るページです。">
+<meta property="og:title" content="関門の百八つ">
+<meta property="og:description" content="除夜の鐘、いまいくつ？ 10回ごとに海峡の景色がにぎやかになります。">
+<meta name="theme-color" content="#1b1244">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kaisei+Tokumin:wght@500;800&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#fff6e6;--shu:#e4472f;--gold:#f6c851}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:#1b1244;color:var(--ink);font:500 16px/1.5 "Kaisei Tokumin","Hiragino Mincho ProN","Noto Serif JP","Noto Serif CJK JP",serif}
+#scene,#fx,#front{position:fixed;inset:0;width:100%;height:100%}
+#fx,#front{pointer-events:none}
+/* 景色：節目を越えるたびに .on が付き、その後もずっと残る */
+.m{opacity:0;transition:opacity 2.5s}
+.m.on{opacity:1}
+#dawn,#seaDawn{opacity:calc(var(--p,0)*.42);transition:opacity 4s}
+.full #dawn,.full #seaDawn{opacity:1;transition-duration:7s}
+#stars{opacity:calc(1 - var(--p,0)*.6);transition:opacity 4s}.full #stars{opacity:0}
+#sun{transform:translateY(190px);transition:transform 9s cubic-bezier(.2,.6,.3,1)}.full #sun{transform:none}
+#rays{opacity:0;transition:opacity 4s 1s}.full #rays{opacity:.55}
+#rays g{transform-origin:735px 470px;animation:spin 90s linear infinite}
+#pagodaDark{transition:opacity 3s}.gold #pagodaDark{opacity:0}
+.float{animation:bob 5s ease-in-out infinite alternate}
+.lamp{animation:bob 4s ease-in-out infinite alternate}
+.lamp:nth-child(2n){animation-duration:5.5s}.lamp:nth-child(3n){animation-duration:6.5s}
+.on #ferry{animation:sail 70s linear -22s infinite}
+.on #cranes{animation:fly 45s linear -14s infinite}
+#fugu{transform-box:fill-box;transform-origin:center}
+.on #fugu{animation:peek 9s ease-in-out -4.6s infinite}
+.flow{stroke-dasharray:90 60;animation:flow 9s linear infinite}
+.flow:nth-child(2n){animation-duration:13s;animation-direction:reverse}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes bob{to{transform:translateY(7px)}}
+@keyframes sail{from{transform:translateX(-90px)}to{transform:translateX(1290px)}}
+@keyframes fly{from{transform:translate(-80px,90px)}to{transform:translate(1400px,-120px)}}
+@keyframes peek{0%,55%,100%{transform:translateY(60px)}62%,66%{transform:translateY(-34px) rotate(-10deg)}72%{transform:translateY(8px)}90%{transform:translateY(4px)}}
+@keyframes flow{to{stroke-dashoffset:-300}}
+/* 注連縄 */
+#nawa{position:fixed;top:-6px;left:50%;width:max(100%,560px);transform:translateX(-50%);height:74px;pointer-events:none}
+/* 数珠と回数 */
+#juzu{position:fixed;left:50%;top:max(66px,8dvh);width:min(80vw,45dvh,460px);aspect-ratio:1;transform:translateX(-50%)}
+#juzu>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#beads circle{fill:#75609c;transition:fill .6s}
+#beads .on{fill:var(--gold)}#beads .ten.on{fill:var(--shu)}
+#beads .new{animation:pop 1.4s}
+@keyframes pop{30%{r:9px;fill:#fff}}
+#num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding-top:15%}
+#n{font-weight:800;font-size:calc(min(80vw,45dvh,460px)*.36);line-height:.95;font-variant-numeric:tabular-nums}
+#of{font-size:clamp(15px,2.3dvh,21px)}
+#last{font-size:clamp(14px,1.9dvh,17px)}
+#bell{transform-origin:200px 48px}
+.hit #bell{animation:swing 2.6s ease-out}
+.hit #n{animation:bump .7s ease-out}
+@keyframes swing{0%{transform:rotate(0)}12%{transform:rotate(9deg)}32%{transform:rotate(-7deg)}52%{transform:rotate(4deg)}74%{transform:rotate(-2deg)}100%{transform:rotate(0)}}
+@keyframes bump{25%{transform:scale(1.17)}}
+.wave{position:absolute;inset:0;border:3px solid var(--gold);border-radius:50%;pointer-events:none;animation:wave 3.2s ease-out forwards}
+@keyframes wave{from{opacity:.9;transform:scale(.25)}to{opacity:0;transform:scale(2.6)}}
+/* 下の帯 */
+#foot{position:fixed;left:16px;right:16px;bottom:max(14px,env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:end;gap:12px}
+#foot p{margin:0;font-size:15px;min-height:44px;padding:10px 16px;border-radius:22px;background:#2a1b5ce6}#foot p:empty{visibility:hidden;padding:0}
+button{font:inherit;color:#fff;min-height:44px;padding:6px 16px;border:0;border-radius:22px;background:#2a1b5ce6;cursor:pointer;flex:none}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+/* 節目の言葉 */
+#say{position:fixed;left:50%;bottom:20dvh;transform:translate(-50%,24px);width:max-content;max-width:calc(100vw - 32px);padding:12px 26px;text-align:center;background:#fff6e6;color:#3a1440;border-radius:6px;opacity:0;transition:opacity .6s,transform .6s;pointer-events:none}
+#say.on{opacity:1;transform:translate(-50%,0)}
+#say b{display:block;font-weight:800;font-size:clamp(26px,7vw,38px);line-height:1.2;color:#c5301d}
+#say span{font-size:clamp(16px,4.2vw,19px)}
+#flash{position:fixed;inset:0;background:#fff3cf;opacity:0;pointer-events:none}
+.flash #flash{animation:flash 3.4s ease-out}
+@keyframes flash{8%{opacity:.95}100%{opacity:0}}
+@media (min-aspect-ratio:1/1){
+ #juzu{left:29%;top:max(80px,11dvh);width:min(42vw,56dvh,520px)}
+ #n{font-size:calc(min(42vw,56dvh,520px)*.36)}
+ #say{left:29%;bottom:9dvh}
+}
+@media (max-height:480px){#nawa{opacity:.5}#juzu{top:44px;width:62dvh}#n{font-size:21dvh}#last{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-duration:.01s!important}.wave{display:none}#ferry{transform:translateX(560px)}#cranes{transform:translate(520px,0)}}
+</style>
+</head>
+<body>
+<svg id="scene" viewBox="0 0 1200 1000" preserveAspectRatio="xMidYMax slice" role="img" aria-label="夜の関門海峡。関門橋と丘の上のパゴダが見える">
+<defs>
+ <linearGradient id="gNight" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#1b1244"/><stop offset=".55" stop-color="#41246e"/><stop offset="1" stop-color="#9a3f73"/></linearGradient>
+ <linearGradient id="gDawn" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#4b2a7d"/><stop offset=".45" stop-color="#c24a6a"/><stop offset=".78" stop-color="#f58a55"/><stop offset="1" stop-color="#ffd47c"/></linearGradient>
+ <linearGradient id="gSea" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#4a3576"/><stop offset=".35" stop-color="#1d4668"/><stop offset="1" stop-color="#0c2440"/></linearGradient>
+ <linearGradient id="gSeaD" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffc070"/><stop offset=".3" stop-color="#d8646a"/><stop offset="1" stop-color="#3b3a78"/></linearGradient>
+ <linearGradient id="gGold" x1="0" x2="1"><stop stop-color="#fff0b0"/><stop offset=".45" stop-color="#f6c33f"/><stop offset="1" stop-color="#b9702a"/></linearGradient>
+ <linearGradient id="gDim" x1="0" x2="1"><stop stop-color="#efe0ea"/><stop offset=".45" stop-color="#bba2c4"/><stop offset="1" stop-color="#6d528c"/></linearGradient>
+ <radialGradient id="gLamp"><stop stop-color="#ffe9a0" stop-opacity=".9"/><stop offset="1" stop-color="#ff9d3c" stop-opacity="0"/></radialGradient>
+ <radialGradient id="gHalo"><stop stop-color="#ffe08a" stop-opacity=".65"/><stop offset="1" stop-color="#ffb84a" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="1200" height="760" fill="url(#gNight)"/>
+<rect id="dawn" width="1200" height="760" fill="url(#gDawn)"/>
+<g id="stars"></g>
+<g id="rays"><g></g></g>
+<g id="sun"><circle cx="545" cy="655" r="130" fill="url(#gHalo)"/><circle cx="545" cy="655" r="62" fill="#fff0b8"/></g>
+<!-- 対岸 -->
+<path d="M0 742V690Q90 650 190 684T390 690Q470 668 560 700T760 712L1200 700V742Z" fill="#3b2763"/>
+<g id="factory"><path d="M462 742v-50h8v50zM486 742v-68h9v68zM516 742v-42h30v42zM556 742v-60h8v60z" fill="#2f1f55"/><g class="m" data-m="90" id="factoryLights"></g></g>
+<!-- 海 -->
+<rect y="738" width="1200" height="262" fill="url(#gSea)"/>
+<rect id="seaDawn" y="738" width="1200" height="262" fill="url(#gSeaD)"/>
+<g id="currents" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width="3" stroke-linecap="round">
+ <path class="flow" d="M0 790Q200 770 400 792T800 786T1200 794"/><path class="flow" d="M0 836Q240 860 480 834T900 846T1200 830"/><path class="flow" d="M0 892Q180 870 420 898T860 888T1200 900"/><path class="flow" d="M0 950Q260 972 520 946T940 958T1200 944"/>
+</g>
+<!-- 関門橋 -->
+<g id="bridge">
+ <path d="M0 706L780 690v9L0 716Z" fill="#dcd0ea"/><path d="M0 716L780 699v5L0 722Z" fill="#6c568f"/>
+ <g fill="#e9dff2"><path d="M405 748l5-178h8l3 178zM429 748l-3-178h8l5 178zM410 582h26v9h-26zM408 636h30v8h-30z"/><path d="M633 746l5-184h8l3 184zM657 746l-3-184h8l5 184zM638 574h26v9h-26zM636 630h30v8h-30z"/></g>
+ <g fill="none" stroke="#e9dff2" stroke-width="3"><path d="M100 706Q300 676 422 572Q535 802 650 564Q690 640 780 688"/></g>
+ <g id="hangers" stroke="#cdbbe0" stroke-width="1.2"></g>
+ <g class="m" data-m="20" id="bridgeLights"></g>
+</g>
+<!-- 鶴 -->
+<g class="m" data-m="80"><g id="cranes"></g></g>
+<!-- 丘とパゴダ -->
+<path d="M580 746Q640 690 700 676H790Q900 640 1010 560T1200 500V760H580Z" fill="#2a2459"/>
+<path d="M640 746Q700 706 760 700T960 660T1200 590V760H640Z" fill="#1f1c49"/>
+<circle class="m" data-m="100" cx="735" cy="560" r="210" fill="url(#gHalo)"/>
+<g class="m" data-m="70" id="flags"></g>
+<g id="pagodaGold"></g><g id="pagodaDark"></g>
+<!-- 門司港の街 -->
+<g id="town"></g>
+<!-- 海の上 -->
+<g class="m" data-m="40"><g id="ferry"></g></g>
+<g class="m" data-m="10" id="lamps"></g>
+<g class="m" data-m="50" id="lotus"></g>
+</svg>
+<canvas id="fx" aria-hidden="true"></canvas>
+<svg id="nawa" viewBox="0 0 1000 74" preserveAspectRatio="xMidYMin slice" aria-hidden="true"></svg>
+
+<div id="juzu">
+ <svg viewBox="0 0 400 400" aria-hidden="true">
+  <circle cx="200" cy="200" r="182" fill="#1b1244" fill-opacity=".5"/>
+  <g id="beads"></g>
+  <g id="bell">
+   <path d="M193 52v-8a7 7 0 0 1 14 0v8" fill="none" stroke="#d9a441" stroke-width="5"/>
+   <path d="M171 122C174 104 171 84 176 68Q180 51 200 51T224 68C229 84 226 104 229 122Q200 130 171 122Z" fill="#8f7a3e"/>
+   <path d="M208 52Q220 55 224 68C229 84 226 104 229 122Q219 125 207 126C212 98 212 74 208 52Z" fill="#5c4a2c"/>
+   <path d="M175 73q25 7 50 0M173 99q27 8 54 0M172 113q28 8 56 0" fill="none" stroke="#e8cd7e" stroke-width="2"/>
+   <circle cx="198" cy="107" r="6" fill="#e8cd7e"/><path d="M182 58q-5 16-5 42" fill="none" stroke="#f7e6a8" stroke-width="3" stroke-linecap="round"/>
+  </g>
+ </svg>
+ <div id="num"><span id="n">–</span><span id="of">／ 百八つ</span><span id="last">読み込んでいます</span></div>
+</div>
+
+<div id="say" role="status"><b id="sayB"></b><span id="sayS"></span></div>
+<!-- フグは花びらや節目の言葉より手前に出す。隠すのは水面より下だけ -->
+<svg id="front" viewBox="0 0 1200 1000" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+ <clipPath id="water"><rect x="-200" y="-400" width="540" height="492"/></clipPath>
+ <g class="m" data-m="30" transform="translate(560 823)"><g clip-path="url(#water)"><g id="fugu"></g></g><path d="M12 90q14-9 28 0t28 0 28 0 28 0" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="3"/></g>
+</svg>
+<div id="foot"><p id="info"></p><div><button id="again" hidden>もう一度見る</button> <button id="snd" aria-pressed="false">音を出す</button></div></div>
+<div id="flash"></div>
+
+<script src="net.js"></script>
+<script>
+{
+const $ = (i) => document.getElementById(i);
+const TOTAL = 108;
+const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
+const SIX = ["#2f6fd0", "#ffd23f", "#e4472f", "#ffffff", "#ff8a2b"]; // 仏旗の青・黄・赤・白・橙
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const range = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join("");
+
+// ---- 景色を組み立てる ----
+$("stars").innerHTML = range(90, () => `<circle cx="${rnd() * 1200 | 0}" cy="${rnd() * 520 | 0}" r="${(rnd() * 1.7 + .6).toFixed(1)}" fill="#fff" opacity="${(rnd() * .6 + .3).toFixed(2)}"/>`);
+document.querySelector("#rays g").innerHTML = range(20, (i) => {
+  const a = i * Math.PI / 10, b = a + Math.PI / 10, p = (t) => `${(735 + 1300 * Math.cos(t)).toFixed()} ${(470 + 1300 * Math.sin(t)).toFixed()}`;
+  return `<path d="M735 470L${p(a)}L${p(b)}Z" fill="${SIX[i % 5]}" opacity=".5"/>`;
+});
+const quad = (a, b, c, t) => (1 - t) ** 2 * a + 2 * t * (1 - t) * b + t * t * c;
+const cable = [[[100, 706], [300, 676], [422, 572]], [[422, 572], [535, 802], [650, 564]], [[650, 564], [690, 640], [780, 688]]];
+const pts = cable.flatMap((s, k) => Array.from({ length: 16 }, (_, i) => { const t = (i + (k ? 1 : 0)) / 16; return [quad(s[0][0], s[1][0], s[2][0], t), quad(s[0][1], s[1][1], s[2][1], t)]; }));
+$("hangers").innerHTML = pts.map(([x, y]) => `<path d="M${x.toFixed()} ${y.toFixed()}V${(706 - x * .0205).toFixed()}"/>`).join("");
+$("bridgeLights").innerHTML = pts.map(([x, y], i) => `<circle cx="${x.toFixed()}" cy="${y.toFixed()}" r="7" fill="url(#gLamp)"/><circle cx="${x.toFixed()}" cy="${y.toFixed()}" r="2.6" fill="${i % 2 ? "#fff3c4" : "#8fe0ff"}"/>`).join("")
+  + range(26, (i) => `<circle cx="${i * 30 + 8}" cy="${(712 - i * .6).toFixed()}" r="2" fill="#ffd98a"/>`);
+$("factoryLights").innerHTML = range(26, () => `<circle cx="${462 + rnd() * 104 | 0}" cy="${692 + rnd() * 46 | 0}" r="2.4" fill="${rnd() > .4 ? "#ffd98a" : "#a8f0e0"}"/>`)
+  + `<circle cx="490" cy="670" r="5" fill="#ff6a4a"/><circle cx="466" cy="688" r="4" fill="#ff6a4a"/><path d="M490 664q14-24 2-40t16-34" stroke="#fff" stroke-opacity=".35" stroke-width="7" fill="none" stroke-linecap="round"/>`;
+
+const pagoda = (f, line, shade) => `
+ <g fill="url(#${f})"><path d="M732 474h6l3 26h-12z"/><circle cx="735" cy="470" r="5"/>
+ <path d="M724 500h22l4 8h-30z"/><path d="M726 508h18l8 48h-34z"/>
+ <path d="M716 556h38l4 9h-46z"/><path d="M714 565h42C760 592 778 604 786 632H684C692 604 710 592 714 565Z"/>
+ <path d="M678 632h114v12H678zM668 644h134v13H668zM656 657h158v15H656z"/><path d="M642 672h186v28H642z"/></g>
+ <path d="M738 474l3 26h5l4 8h-6l8 48h2l4 9h-2C760 592 778 604 786 632h6v12h10v13h12v15h14v28h-62v-28C770 640 746 610 742 565L738 508Z" fill="${shade}" opacity=".28"/>
+ <g stroke="${line}" stroke-width="2" fill="none"><path d="M724 520h22M722 532h26M720 544h30M706 596q29 9 58 0M694 616q41 10 82 0"/></g>
+ <path d="M723 700v-14q0-12 12-16 12 4 12 16v14z" fill="${line}"/><path d="M664 700v-11q0-8 8-10 8 2 8 10v11zM790 700v-11q0-8 8-10 8 2 8 10v11z" fill="${line}"/>`;
+const minis = (f) => [652, 818].map((x) => `<path d="M${x} 634l3 14c1 12 8 14 9 24h-24c1-10 8-12 9-24z" fill="url(#${f})"/>`).join("");
+$("pagodaGold").innerHTML = pagoda("gGold", "#a2551c", "#7a2f12") + minis("gGold");
+$("pagodaDark").innerHTML = pagoda("gDim", "#54407d", "#1d1145") + minis("gDim");
+
+const flagLine = (x1, x2, sag) => `<path d="M${x1} 500Q${(x1 + x2) / 2} ${sag} ${x2} 672" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1.5"/>` + range(9, (i) => {
+  const t = (i + 1) / 10, x = quad(x1, (x1 + x2) / 2, x2, t), y = quad(500, sag, 672, t);
+  return `<path d="M${x - 6} ${y}h12l-1 15h-10z" fill="${SIX[i % 5]}"/>`;
+});
+$("flags").innerHTML = flagLine(735, 610, 620) + flagLine(735, 872, 620);
+
+// 門司港のれんが街（右手前）
+$("town").innerHTML = (() => {
+  const b = [[650, 44, 40, "#7c3350"], [698, 60, 58, "#8e3d4e"], [762, 40, 44, "#6b2f55"], [806, 78, 66, "#8e3d4e"], [888, 56, 50, "#7c3350"], [948, 90, 74, "#6b2f55"], [1042, 70, 54, "#8e3d4e"], [1116, 84, 70, "#7c3350"]];
+  let walls = "", lights = "";
+  for (const [x, w, h, c] of b) {
+    const y = 762 - h;
+    walls += `<path d="M${x} 766V${y}h${w}V766z" fill="${c}"/><path d="M${x - 3} ${y}L${x + 9} ${y - 14}H${x + w - 9}L${x + w + 3} ${y}z" fill="#35305f"/><path d="M${x + w * .7} 766V${y}h${w * .3}V766z" fill="#1d1145" opacity=".25"/>`;
+    for (let r = y + 9; r < 748; r += 17) for (let i = x + 7; i < x + w - 9; i += 13) {
+      const s = `<path d="M${i} ${r + 10}v-6q3.500-5 7 0v6z" fill="`;
+      walls += s + '#3a1f4c"/>'; if (rnd() > .18) lights += s + '#ffd77a"/>';
+    }
+  }
+  walls += `<path d="M826 700v-34h22v34z" fill="#8e3d4e"/><path d="M822 666l15-24 15 24z" fill="#3f7f7c"/><circle cx="837" cy="680" r="7" fill="#fff6e6"/><path d="M837 680v-5m0 5h4" stroke="#3a1440" stroke-width="1.5"/>`;
+  return walls + '<path d="M630 764H1200V780H648Z" fill="#463a70"/><g class="m" data-m="60">' + lights + range(14, (i) => `<circle cx="${660 + i * 40}" cy="764" r="9" fill="url(#gLamp)"/><circle cx="${660 + i * 40}" cy="764" r="2.500" fill="#fff3c4"/>`) + "</g>";
+})();
+
+// ひつじが乗った連絡船（2027年はひつじ年）
+$("ferry").innerHTML = `<g transform="translate(0 806)"><path d="M-62 0H62L48 24H-48Z" fill="#fff6e6"/><path d="M-57 9H57L53 15H-53Z" fill="#e4472f"/><path d="M-30-22H26V0H-30Z" fill="#dcd0ea"/>${range(4, (i) => `<rect x="${-24 + i * 13}" y="-16" width="8" height="8" rx="2" fill="#ffd77a"/>`)}<path d="M8-40h12v18H8z" fill="#e4472f"/>
+ <g transform="translate(-14 -36)"><path d="M-15 12a8 8 0 0 1-1-15A9 9 0 0 1-3-10 9 9 0 0 1 12-6a8 8 0 0 1 2 16Q0 18-15 12Z" fill="#fff"/><ellipse cx="-13" cy="1" rx="7" ry="8" fill="#5b4668"/><circle cx="-16" cy="0" r="1.300" fill="#fff"/><path d="M-8-5q8-3 7 4t-6 2" fill="none" stroke="#f6c851" stroke-width="2.500"/></g></g>`;
+// 海に浮かぶ灯明
+$("lamps").innerHTML = [[392, 868], [440, 922], [486, 850], [522, 940], [690, 934], [742, 862], [790, 914], [812, 846], [250, 880], [150, 930], [320, 948], [930, 870], [1010, 930], [1100, 880], [60, 860]].map(([x, y]) => `<g class="lamp"><circle cx="${x}" cy="${y - 10}" r="30" fill="url(#gLamp)"/><path d="M${x - 13} ${y}h26l-6 9h-14z" fill="#b5532d"/><path d="M${x} ${y - 20}q8 11 0 19-8-8 0-19z" fill="#ffe28a"/><path d="M${x - 9} ${y + 14}h18" stroke="#ffcf70" stroke-opacity=".6" stroke-width="3" stroke-linecap="round"/></g>`).join("");
+$("fugu").innerHTML = `<path d="M108 50l24-16-4 18 4 16z" fill="#d9a65a"/><ellipse cx="68" cy="50" rx="45" ry="35" fill="#e9c78a"/><path d="M25 57a45 35 0 0 0 86 0Q68 72 25 57Z" fill="#fffaf0"/><path d="M62 16q14-16 24 3z" fill="#d9a65a"/><circle cx="44" cy="42" r="7" fill="#fff"/><circle cx="42" cy="42" r="4" fill="#2a1b3c"/><path d="M22 54q-7 2-6 6 5 2 9-2" fill="#e4776a"/><path d="M72 54q15-7 14 9-10 3-14-9z" fill="#d9a65a"/><g fill="#a8743a"><circle cx="70" cy="28" r="4"/><circle cx="85" cy="34" r="5"/><circle cx="96" cy="46" r="4"/></g>`;
+const petal = (a, l, w, c) => `<path transform="rotate(${a})" d="M0 0Q${-w}${-l * .6} 0${-l}Q${w}${-l * .6} 0 0Z" fill="${c}"/>`;
+$("lotus").innerHTML = [[410, 968, 1.15], [600, 985, .85], [785, 970, 1.2], [215, 966, 1.2], [985, 972, 1.1]].map(([x, y, s]) => `<g transform="translate(${x} ${y}) scale(${s})"><ellipse cy="8" rx="62" ry="12" fill="#1f6b5e"/><g class="float">${[-72, 72].map((a) => petal(a, 46, 13, "#e889ac")).join("")}${[-48, 48].map((a) => petal(a, 50, 14, "#f3a5c1")).join("")}${[-24, 24].map((a) => petal(a, 53, 14, "#fbc6d8")).join("")}${petal(0, 55, 14, "#ffe6ee")}<ellipse cy="-4" rx="12" ry="5" fill="#f6c851"/></g></g>`).join("");
+$("cranes").innerHTML = [[0, 420, 1], [-58, 448, .8], [-64, 392, .75], [-120, 424, .65]].map(([x, y, s]) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-34 4Q-10-6 14-2L44-14 47-11 18 6Q-8 14-34 4Z" fill="#fff"/><path d="M-6 0Q-22-34-46-40-30-14 4 4Z" fill="#fff"/><path d="M4 0Q4-36 28-50 28-20 14 2Z" fill="#efe4f4"/><path d="M-46-40q10 4 16 12l-6 3zM28-50q0 12-3 19l-7-3z" fill="#2a1b3c"/><circle cx="43" cy="-14" r="3.500" fill="#e4472f"/><path d="M47-13l12-3" stroke="#d9a441" stroke-width="2.500"/><path d="M-34 4l-22 5" stroke="#2a1b3c" stroke-width="2.500"/></g>`).join("");
+$("nawa").innerHTML = `<path d="M0 6Q500 52 1000 6V22Q500 76 0 22Z" fill="#dcb765"/>${range(66, (i) => { const x = i * 15.4, y = 6 + 23 * (1 - ((x - 500) / 500) ** 2); return `<path d="M${x} ${y}q10 6 7 19" stroke="#a87b35" stroke-width="2.500" fill="none"/>`; })}${[60, 210, 355, 645, 790, 940].map((x) => { const y = 20 + 25 * (1 - ((x - 500) / 500) ** 2); return `<path d="M${x} ${y}h13v11h9v11h9v12h-13v-10h-9v-11h-9z" fill="#fff"/>`; }).join("")}`;
+$("beads").innerHTML = range(TOTAL, (i) => {
+  const a = (i + .5) / TOTAL * 2 * Math.PI - Math.PI / 2, ten = (i + 1) % 10 === 0 || i === TOTAL - 1;
+  return `<circle class="${ten ? "ten" : ""}" cx="${(200 + 182 * Math.cos(a)).toFixed(1)}" cy="${(200 + 182 * Math.sin(a)).toFixed(1)}" r="${ten ? 6.4 : 4.1}"/>`;
+});
+const beads = [...$("beads").children], marks = [...document.querySelectorAll("[data-m]")];
+
+// ---- 花火・花びら・灯り（canvas） ----
+const cv = $("fx"), cx = cv.getContext("2d");
+let W, H, parts = [], raf = 0, prev = 0;
+const size = () => { const d = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; cx.setTransform(d, 0, 0, d, 0, 0); };
+size(); addEventListener("resize", size);
+const R = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.random() * a.length | 0];
+const add = (p) => { if (parts.length < 900) parts.push({ age: 0, vx: 0, vy: 0, g: 0, drag: 0, r: 2, spin: 0, a: 0, ...p }); if (!raf) { prev = performance.now(); raf = requestAnimationFrame(tick); } };
+function tick(now) {
+  const dt = Math.min((now - prev) / 1000, .05); prev = now;
+  cx.clearRect(0, 0, W, H);
+  parts = parts.filter((p) => (p.age += dt) < p.life);
+  for (const p of parts) {
+    const px = p.x, py = p.y, k = 1 - p.drag * dt;
+    p.vx *= k; p.vy = p.vy * k + p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.spin * dt;
+    cx.globalAlpha = Math.min(1, (p.life - p.age) / (p.life * .4)) * Math.min(1, p.age * 6);
+    cx.fillStyle = cx.strokeStyle = p.c;
+    if (p.kind === "spark") { cx.lineWidth = p.r; cx.beginPath(); cx.moveTo(px - p.vx * .045, py - p.vy * .045); cx.lineTo(p.x, p.y); cx.stroke(); }
+    else if (p.kind === "petal") { cx.save(); cx.translate(p.x + Math.sin(p.age * 2 + p.r) * 16, p.y); cx.rotate(p.a); cx.beginPath(); cx.ellipse(0, 0, p.r, p.r * .55 * Math.abs(Math.cos(p.a * 1.3)) + 1, 0, 0, 7); cx.fill(); cx.restore(); }
+    else if (p.kind === "lantern") { const x = p.x + Math.sin(p.age + p.r) * 10; cx.fillRect(x - p.r, p.y - p.r * 1.3, p.r * 2, p.r * 2.5); cx.fillStyle = "#fff3c4"; cx.fillRect(x - p.r * .5, p.y - p.r * .2, p.r, p.r); }
+    else { cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, 7); cx.fill(); }
+  }
+  cx.globalAlpha = 1;
+  raf = parts.length ? requestAnimationFrame(tick) : 0;
+}
+let timers = [];
+const later = (f, ms) => timers.push(setTimeout(f, ms));
+const petals = (n, colors, span = 3) => { for (let i = 0; i < n; i++) later(() => add({ kind: "petal", x: R(-20, W), y: -12, vx: R(-10, 30), vy: R(50, 110), r: R(5, 10), spin: R(-3, 3), a: R(0, 6), life: H / 70, c: pick(colors) }), R(0, span * 1000)); };
+const lanterns = (n) => { for (let i = 0; i < n; i++) later(() => add({ kind: "lantern", x: R(0, W), y: H + 20, vx: R(-8, 8), vy: R(-95, -55), r: R(6, 13), life: H / 80, c: pick(["#ff9d3c", "#f3743a", "#ffb950"]) }), R(0, 3500)); };
+const boom = (x, y, colors, n = 64, v = 1) => {
+  const s = Math.min(W, H) * .72 * v;
+  for (let i = 0; i < n; i++) { const a = i / n * 6.283, q = i % 2 ? s : s * .6; add({ kind: "spark", x, y, vx: Math.cos(a) * q * R(.9, 1.1), vy: Math.sin(a) * q * R(.9, 1.1), drag: 1.5, g: 45, r: R(1.8, 3), life: R(1.6, 2.6), c: colors[i % colors.length] }); }
+};
+const fire = (colors, v) => { const x = R(W * .1, W * .9), y = R(H * .1, H * .42); add({ kind: "spark", x, y: H * .75, vy: (y - H * .75) / .8, r: 3, life: .8, c: "#ffe6a0" }); later(() => boom(x, y, colors, W < 600 ? 52 : 76, v), 780); };
+const rain = (colors) => { for (let i = 0; i < 90; i++) later(() => add({ kind: "dot", x: R(0, W), y: R(-20, H * .3), vy: R(30, 90), r: R(1.5, 3.5), life: R(2, 4), c: pick(colors) }), R(0, 2200)); };
+
+// ---- 節目 ----
+const GOLD = ["#f6c851", "#fff0b0", "#ff9d3c"];
+const steps = {
+  10: ["十", "海に灯明がともりました", () => lanterns(26)],
+  20: ["二十", "関門橋に灯りがともりました", () => rain(["#8fe0ff", "#fff3c4"])],
+  30: ["三十", "ふぐが顔を出しました", () => { for (let i = 0; i < 70; i++) later(() => add({ kind: "dot", x: W * .5 + R(-60, 60), y: H * .86, vx: R(-130, 130), vy: R(-420, -160), g: 480, r: R(2, 5), life: 1.8, c: pick(["#bfeaff", "#fff", "#7fc4e8"]) }), R(0, 1400)); }],
+  40: ["四十", "ひつじを乗せた船が出ました", () => petals(40, ["#fff", "#fff6e6"])],
+  50: ["五十", "蓮の花が咲きました", () => petals(70, ["#f3a5c1", "#fbc6d8", "#e889ac"])],
+  60: ["六十", "門司港の街が明るくなりました", () => lanterns(34)],
+  70: ["七十", "パゴダに旗がかかりました", () => petals(80, SIX)],
+  80: ["八十", "鶴が渡ってきました", () => petals(60, ["#fff", "#e4472f"])],
+  90: ["九十", "工場の夜景が輝きはじめました", () => rain(["#a8f0e0", "#ffd98a", "#ff6a4a"])],
+  100: ["百", "パゴダが黄金に輝きました。あと八つ", () => { rain(GOLD); for (let i = 0; i < 5; i++) later(() => fire(GOLD, .8), i * 700); }],
+};
+let sayT;
+const say = (b, s, ms) => { $("sayB").textContent = b; $("sayS").textContent = s; $("say").classList.add("on"); clearTimeout(sayT); sayT = setTimeout(() => $("say").classList.remove("on"), ms); };
+const greeting = () => {
+  // 最後の鐘が年をまたいでいれば新年のあいさつにする（日本時間）
+  const d = new Date((state?.last ?? Date.now()) + 9 * 3600e3);
+  return d.getUTCMonth() === 11 ? "百八つ、満願。どうぞよいお年を" : "百八つ、満願。よい一年になりますように";
+};
+const title = () => new Date((state?.last ?? Date.now()) + 9 * 3600e3).getUTCMonth() === 11 ? "よいお年を" : "あけましておめでとうございます";
+const stopFx = () => { timers.forEach(clearTimeout); timers = []; parts = []; };
+function restart(el, c) { el.classList.remove(c); void el.getBoundingClientRect(); el.classList.add(c); }
+
+function finale() {
+  stopFx();
+  document.body.classList.remove("full");
+  if (!calm) {
+    void document.body.offsetWidth;
+    restart(document.body, "flash");
+    for (let i = 0; i < 26; i++) later(() => fire(pick([GOLD, SIX, ["#ff8fb3", "#fff"], ["#8fe0ff", "#fff", "#ffd23f"]]), R(.8, 1.25)), 900 + i * 560 + R(0, 300));
+    for (let i = 0; i < 9; i++) later(() => fire([GOLD, SIX][i % 2], 1.35), 16200 + i * 190); // 最後の連発
+    later(() => petals(150, ["#f3a5c1", "#fff", "#f6c851", "#e4472f"], 14), 3000);
+    later(() => lanterns(40), 6000);
+    for (let i = 0; i < 4; i++) later(wave, i * 500);
+  }
+  // 夜空の花火 → 初日の出とあいさつ → 最後の連発
+  if (!calm) later(() => say("百八つ", "最後の鐘が鳴りました", 5000), 1200);
+  later(() => document.body.classList.add("full"), calm ? 0 : 7500);
+  later(() => say(title(), greeting(), 13000), calm ? 0 : 9500);
+}
+function wave() { if (calm) return; const w = document.createElement("i"); w.className = "wave"; $("juzu").append(w); setTimeout(() => w.remove(), 3300); }
+
+// ---- 鐘の音（合成音） ----
+let ac = null, sound = false;
+function gong() {
+  if (!sound || !ac) return;
+  const t = ac.currentTime, out = ac.createGain(); out.gain.value = .32; out.connect(ac.destination);
+  for (const [f, g, d] of [[98, .8, 9], [98.9, .6, 9], [196, .5, 6], [261, .32, 4], [392, .22, 2.6], [533, .16, 1.6], [811, .1, .8]]) {
+    const o = ac.createOscillator(), e = ac.createGain();
+    o.frequency.value = f; e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(g, t + .012); e.gain.exponentialRampToValueAtTime(.0005, t + d);
+    o.connect(e).connect(out); o.start(t); o.stop(t + d);
+  }
+}
+$("snd").onclick = () => {
+  sound = !sound;
+  if (sound) { ac ??= new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); gong(); }
+  $("snd").textContent = sound ? "音を止める" : "音を出す";
+  $("snd").setAttribute("aria-pressed", sound);
+};
+$("again").onclick = finale;
+
+// ---- 回数の反映 ----
+let state = null, shown = null, link = true, settle;
+function info() {
+  const c = shown ?? 0;
+  $("last").textContent = !state ? "読み込んでいます" : !c ? "まもなく始まります" : c >= TOTAL ? "満願" : "最後の鐘 " + new Date(state.last).toLocaleTimeString("ja-JP", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit" });
+  const next = c >= 100 ? TOTAL : (Math.floor(c / 10) + 1) * 10;
+  $("info").textContent = !link ? "再接続しています" : !state || c >= TOTAL ? "" : `景色が変わるまで あと${next - c}`;
+}
+function paint(c) {
+  $("n").textContent = c;
+  beads.forEach((b, i) => b.classList.toggle("on", i < c));
+  marks.forEach((m) => m.classList.toggle("on", c >= +m.dataset.m));
+  document.body.style.setProperty("--p", c / TOTAL);
+  document.body.classList.toggle("gold", c >= 100);
+  if (c < TOTAL) document.body.classList.remove("full", "flash");
+  clearTimeout(settle);
+  $("again").hidden = true;
+  if (c >= TOTAL) settle = setTimeout(() => { $("again").hidden = false; }, shown === null ? 0 : 23000);
+}
+function onState(s) {
+  const before = shown, c = s.count, newRun = state && state.run !== s.run;
+  state = s;
+  if (before === null || newRun || c < before) {
+    // 途中から開いた人には、そこまでの景色をすぐ見せる
+    stopFx(); $("say").classList.remove("on"); paint(c); shown = c;
+    if (c >= TOTAL) document.body.classList.add("full");
+  } else if (c > before) {
+    paint(c); shown = c;
+    restart($("juzu"), "hit"); restart(beads[c - 1], "new"); wave(); gong();
+    const hit = Math.floor(Math.min(c, 100) / 10) * 10;
+    if (c >= TOTAL) finale();
+    else if (hit > before && steps[hit]) { const [b, t, f] = steps[hit]; if (!calm) f(); say(b + "打", t, 7000); }
+  }
+  info();
+}
+Net.connect("view", onState, (up) => { link = up; info(); });
+info();
+}
+</script>
+</body>
+</html>
