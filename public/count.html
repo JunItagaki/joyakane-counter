@@ -54,6 +54,7 @@ dialog .two button:first-child{background:#483372}
   <header><span id="link">接続中</span><span id="people"></span></header>
   <div id="num" aria-live="polite"><b id="n">0</b><small>／108</small></div>
   <p id="note"></p>
+  <button id="takeover" class="go" hidden>この端末に切り替える</button>
   <button id="ring">鐘が鳴った<span>鳴るたびに1回押す</span></button>
   <div class="row">
     <button id="undo">1回取り消す</button>
@@ -76,6 +77,13 @@ dialog .two button:first-child{background:#483372}
   <div class="two"><button value="no">やめる</button><button value="ok" class="go">0回に戻す</button></div>
 </form></dialog>
 
+<dialog id="takeDlg"><form method="dialog">
+  <h2>この端末に切り替えますか？</h2>
+  <p>今の担当の端末では、すぐに数えられなくなります。</p>
+  <p id="takeStuck" hidden></p>
+  <div class="two"><button value="no">やめる</button><button value="ok" class="go">切り替える</button></div>
+</form></dialog>
+
 <script src="net.js"></script>
 <script>
 {
@@ -86,15 +94,25 @@ const store = {
 };
 const LOCK = 1200; // 二重押し防止（ミリ秒）
 let pin = store.get("kane-pin") || "", server = null, link = false, locked = false, busy = false, alertText = "";
-let queue = [];
-if (!window.DEMO) try { queue = JSON.parse(store.get("kane-queue")) || []; } catch { queue = []; }
-const save = () => { if (!window.DEMO) store.set("kane-queue", JSON.stringify(queue)); };
+const load = (k, d) => { try { return JSON.parse(store.get(k)) ?? d; } catch { return d; } };
+// myTurn: この端末が受け取った担当番号。stuck: 担当でなくなり送れなかった操作。claiming: 送信中の claim
+let queue = [], stuck = [], claiming = null, myTurn = 0, claimBusy = false;
+if (!window.DEMO) { queue = load("kane-queue", []); stuck = load("kane-stuck", []); claiming = load("kane-claim", null); myTurn = Number(store.get("kane-turn")) || 0; }
+const save = () => {
+  if (window.DEMO) return;
+  store.set("kane-queue", JSON.stringify(queue)); store.set("kane-stuck", JSON.stringify(stuck));
+  store.set("kane-claim", JSON.stringify(claiming)); store.set("kane-turn", String(myTurn));
+};
+const newId = () => crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random();
+// この端末が今の担当か。DEMOでは常に担当
+const active = () => window.DEMO || (!!server && server.turn > 0 && server.turn === myTurn);
 
 // 送信待ちの操作も含めた、手元での正しい回数
 const local = () => {
   let c = server?.count ?? 0;
   for (const o of queue) {
     if (server && (o.run !== server.run || server.ids.includes(o.id))) continue;
+    if (server && !window.DEMO && o.turn !== server.turn) continue;
     if (o.type === "ring") c = Math.min(108, c + 1);
     if (o.type === "undo") c = Math.max(0, c - 1);
     if (o.type === "set") c = o.n;
@@ -104,19 +122,23 @@ const local = () => {
 };
 
 function draw() {
-  const c = local(), left = queue.length;
+  const c = local(), left = queue.length, on = active(), other = !!server && !on;
   $("n").textContent = c;
   $("link").className = link ? "" : "off";
   $("link").textContent = link ? "接続中" : "圏外（つながり次第送ります）";
   $("people").textContent = server ? `見ている人 ${server.viewers}` : "";
-  $("ring").disabled = !server || locked || c >= 108;
-  $("ring").firstChild.data = c >= 108 ? "百八つ、満願" : locked ? "記録しました" : "鐘が鳴った";
-  $("undo").disabled = !server || c === 0;
-  $("fix").disabled = $("reset").disabled = !server;
+  $("ring").disabled = !server || !on || locked || c >= 108;
+  $("ring").firstChild.data = other ? "別の端末で計測中" : c >= 108 ? "百八つ、満願" : locked ? "記録しました" : "鐘が鳴った";
+  $("undo").disabled = !server || !on || c === 0;
+  $("fix").disabled = $("reset").disabled = !server || !on;
+  $("takeover").hidden = !other || !!claiming || server.turn === 0;
   let note = "", warn = true;
   if (alertText) note = alertText;
+  else if (stuck.length) note = `未送信が${stuck.length}件あります。今の担当者に伝えてください`;
+  else if (other && (claiming || server.turn === 0)) note = "計測の担当を確認しています";
+  else if (other) note = "別の端末で計測中です";
   else if (left && (!link || Date.now() - queue[0].t > 2500)) note = `未送信が${left}件あります。このまま数え続けられます`;
-  else if (server?.counters > 1) note = `計測画面が${server.counters}台で開いています。押すのは1台だけに`;
+  else if (server?.counters > 1) note = `計測画面が${server.counters}台で開いています。数えられるのはこの端末だけです`;
   else { warn = false; note = server?.last && c ? "最後の鐘 " + new Date(server.last).toLocaleTimeString("ja-JP") : ""; }
   $("note").textContent = note;
   $("note").className = warn ? "warn" : "";
@@ -130,6 +152,8 @@ async function flush() {
     try { r = await Net.send(queue[0], pin); } catch { break; }
     if (r.status === 401) { login("合言葉が変わりました。入れ直すと未送信分も送ります"); break; }
     if (r.status === 429 || r.status >= 500) break;
+    // 担当でなくなった後の操作は、捨てずに取っておく（自動では送り直さない）
+    if (r.status === 409 && r.body?.error === "not_active") { stuck.push(queue.shift()); save(); draw(); continue; }
     if (r.status >= 400) alertText = "送れなかった操作があります。回数を確認してください";
     queue.shift(); save(); draw();
   }
@@ -137,10 +161,33 @@ async function flush() {
 }
 
 function op(type, extra) {
+  if (!server || !active()) return draw();
   alertText = "";
-  const id = crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random();
-  queue.push({ type, id, t: Date.now(), run: server.run, ...extra });
+  queue.push({ type, id: newId(), t: Date.now(), run: server.run, turn: myTurn, ...extra });
   save(); draw(); flush();
+}
+
+// 計測の担当になる。送れなければ同じidで送り直す
+async function claim(force) {
+  if (window.DEMO) return;
+  if (!claiming) { claiming = { type: "claim", id: newId(), force }; save(); }
+  if (claimBusy) return;
+  claimBusy = true; draw();
+  try {
+    const r = await Net.send(claiming, pin);
+    if (r.status === 200) {
+      myTurn = r.body.turn;
+      if (claiming.force) stuck = []; // 切り替えの確認で件数を伝えたうえで手放す
+      claiming = null;
+    } else if (r.status === 409) claiming = null; // 別の端末が担当中
+    else if (r.status === 401) login("合言葉が変わりました。入れ直してください");
+  } catch { /* 次回に任せる */ }
+  claimBusy = false; save(); draw();
+}
+function sync() { if (claiming) claim(); flush(); }
+function onState(s) {
+  server = s; draw();
+  if (!window.DEMO && s.turn === 0 && !claiming) claim(false); // 担当がいなければこの端末が担当になる
 }
 
 $("ring").onclick = () => {
@@ -155,6 +202,12 @@ $("fix").onclick = () => { $("fixDlg").returnValue = ""; $("fixDlg").showModal()
 $("fixDlg").onclose = () => { if ($("fixDlg").returnValue === "ok") op("set", { n: Number($("fixN").value) }); };
 $("reset").onclick = () => { $("resetDlg").returnValue = ""; $("resetDlg").showModal(); };
 $("resetDlg").onclose = () => { if ($("resetDlg").returnValue === "ok") op("reset"); };
+$("takeover").onclick = () => {
+  $("takeStuck").hidden = !stuck.length;
+  $("takeStuck").textContent = `この端末の未送信${stuck.length}件は送られません。`;
+  $("takeDlg").returnValue = ""; $("takeDlg").showModal();
+};
+$("takeDlg").onclose = () => { if ($("takeDlg").returnValue === "ok") claim(true); };
 
 function login(msg = "") { $("app").hidden = true; $("login").hidden = false; $("loginErr").textContent = msg; }
 let started = false;
@@ -163,9 +216,9 @@ function start() {
   keepAwake(); draw();
   if (!started) {
     started = true;
-    Net.connect("count", (s) => { server = s; draw(); }, (up) => { link = up; draw(); if (up) flush(); });
-    setInterval(flush, 3000);
-  } else flush();
+    Net.connect("count", onState, (up) => { link = up; draw(); if (up) sync(); });
+    setInterval(sync, 3000);
+  } else sync();
 }
 $("login").onsubmit = async (e) => {
   e.preventDefault();
@@ -180,7 +233,7 @@ $("login").onsubmit = async (e) => {
 
 // 画面を消さない
 async function keepAwake() { try { await navigator.wakeLock?.request("screen"); } catch { /* 非対応 */ } }
-document.addEventListener("visibilitychange", () => { if (!document.hidden && started) { keepAwake(); flush(); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && started) { keepAwake(); sync(); } });
 
 if (window.DEMO || pin) start(); else login();
 }
