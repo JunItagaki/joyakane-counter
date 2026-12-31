@@ -25,14 +25,20 @@ export class Counter extends DurableObject {
     ctx.blockConcurrencyWhile(async () => {
       // rings: 1打ごとの時刻。長さがそのまま回数になる
       this.state = (await ctx.storage.get("state")) ?? { run: 1, rev: 0, rings: [], ids: [] };
+      // turn: 計測の担当番号。claimId: 今の担当を決めた claim の id。claims: 使われた claim の id（公開しない）
+      // 以前の保存データにはないので補う
+      this.state.turn ??= 0;
+      this.state.claimId ??= null;
+      this.state.claims ??= [];
     });
   }
 
   view() {
-    const { run, rev, rings, ids } = this.state;
+    const { run, rev, rings, ids, turn } = this.state;
     return {
       run,
       rev,
+      turn,
       count: rings.length,
       total: TOTAL,
       last: rings.at(-1) ?? null,
@@ -95,9 +101,14 @@ export class Counter extends DurableObject {
     if (op?.type === "check") return json(this.view());
     if (typeof op?.id !== "string" || op.id.length > 64) return json({ error: "bad_id" }, 400);
 
+    if (op.type === "claim") return this.claim(op);
+
     const s = this.state;
-    // 再送（同じid）と、リセット前に溜まっていた操作は反映しない
-    if (s.ids.includes(op.id) || op.run !== s.run) return json(this.view());
+    // 再送（同じid）は反映しない。担当でない端末の操作は、捨てずに返せるよう 409 にする
+    if (s.ids.includes(op.id)) return json(this.view());
+    if (s.claimId === null || op.turn !== s.turn) return json({ error: "not_active", turn: s.turn }, 409);
+    // リセット前に溜まっていた操作は反映しない
+    if (op.run !== s.run) return json(this.view());
 
     let rings = s.rings;
     let run = s.run;
@@ -117,11 +128,25 @@ export class Counter extends DurableObject {
       return json({ error: "bad_type" }, 400);
     }
 
-    const next = { run, rev: s.rev + 1, rings, ids: [...s.ids, op.id].slice(-300) };
+    await this.save({ ...s, run, rev: s.rev + 1, rings, ids: [...s.ids, op.id].slice(-300) });
+    return json(this.view());
+  }
+
+  // 計測の担当になる。force なら今の担当から切り替える
+  async claim(op) {
+    const s = this.state;
+    if (s.claimId === op.id) return json(this.view()); // 同じ claim の再送
+    if (s.claims.includes(op.id) || (s.claimId !== null && op.force !== true)) {
+      return json({ error: "in_use", turn: s.turn }, 409);
+    }
+    await this.save({ ...s, rev: s.rev + 1, turn: s.turn + 1, claimId: op.id, claims: [...s.claims, op.id].slice(-50) });
+    return json(this.view());
+  }
+
+  async save(next) {
     await this.ctx.storage.put("state", next);
     this.state = next;
     this.broadcast();
-    return json(this.view());
   }
 
   async webSocketMessage() { /* 閲覧側からの書き込みは受け付けない */ }
